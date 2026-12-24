@@ -1,5 +1,7 @@
 # Resume Builder — Free, Privacy-First AI Resume Builder
 
+![Next.js](https://img.shields.io/badge/Next.js-000000?logo=nextdotjs&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-06B6D4?logo=tailwindcss&logoColor=white) ![Groq](https://img.shields.io/badge/Groq-F55036?logo=groq&logoColor=white) ![Privacy First](https://img.shields.io/badge/Privacy%20First-2ea44f)
+
 Build a resume from zero or improve an existing PDF/DOCX with honest, privacy-first AI feedback and free watermark-free PDF & DOCX exports.
 
 ## Features
@@ -21,10 +23,6 @@ Build a resume from zero or improve an existing PDF/DOCX with honest, privacy-fi
   - Fetch public repositories directly from the GitHub public API (no token required) and import selected repos as editable project entries.
 - **No Accounts, No Database, No Logging**
   - Zero server-side resume storage and zero logging of resume text or API keys.
-
-## Screenshots
-
-> _Placeholder: add screenshots of the Landing Page (`/`), Builder + Live Preview (`/build`), Upload & AI Review (`/improve`), and exported PDF/DOCX here._
 
 ## Tech Stack
 
@@ -98,3 +96,12 @@ Configure these in `.env.local` locally and in **Vercel → Project Settings →
 - Additional single-column ATS-safe typography presets
 - JSON resume import/export (Standard Resume JSON compatibility)
 - Browser-level E2E tests (Playwright) for upload, masking, AI review, and exports
+
+## Author
+
+Built by [Dev Belani](https://github.com/Dev-belani15).
+
+## License
+
+This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
+
