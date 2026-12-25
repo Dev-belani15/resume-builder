@@ -320,3 +320,64 @@ describe("ResumeData helpers & browser DOCX export", () => {
     assert.ok(detailedBlob.size > 2000, "Detailed DOCX should be non-empty");
   });
 });
+
+import { safeHttpUrl } from "../src/lib/url.ts";
+import {
+  checkRateLimit,
+  getIdempotentResponse,
+  resetIdempotencyCacheForTest,
+  resetRateLimitsForTest,
+  setIdempotentResponse,
+} from "../src/lib/security.ts";
+import { getFeatureFlags } from "../src/lib/feature-flags.ts";
+
+describe("Security hardening, rate limiting, idempotency & feature flags", () => {
+  it("sanitizes unsafe URL schemes and allows safe http(s) links", () => {
+    assert.equal(safeHttpUrl("javascript:alert(1)"), "");
+    assert.equal(safeHttpUrl("data:text/html,<script>alert(1)</script>"), "");
+    assert.equal(safeHttpUrl("vbscript:msgbox(1)"), "");
+    assert.equal(safeHttpUrl("https://github.com/octocat"), "https://github.com/octocat");
+    assert.equal(safeHttpUrl("github.com/octocat"), "https://github.com/octocat");
+    assert.equal(safeHttpUrl(""), "");
+  });
+
+  it("enforces per-IP sliding-window rate limits and recovers after window expiry", () => {
+    resetRateLimitsForTest();
+    const base = 1_000_000;
+    assert.equal(checkRateLimit("10.0.0.1", base, 2, 1000).allowed, true);
+    assert.equal(checkRateLimit("10.0.0.1", base + 100, 2, 1000).allowed, true);
+    const blocked = checkRateLimit("10.0.0.1", base + 200, 2, 1000);
+    assert.equal(blocked.allowed, false);
+    assert.ok(blocked.retryAfterSeconds >= 1);
+
+    // Different IP stays unaffected
+    assert.equal(checkRateLimit("10.0.0.2", base + 200, 2, 1000).allowed, true);
+
+    // Original IP allowed again once window passes
+    assert.equal(checkRateLimit("10.0.0.1", base + 1100, 2, 1000).allowed, true);
+  });
+
+  it("caches and expires idempotent API responses by hashed key", () => {
+    resetIdempotencyCacheForTest();
+    const now = 5_000_000;
+    const key = "test-idempotency-key-12345";
+    assert.equal(getIdempotentResponse(key, now), null);
+
+    setIdempotentResponse(key, 200, { score: 85, provider: "groq" }, now);
+    const hit = getIdempotentResponse(key, now + 10_000);
+    assert.ok(hit);
+    assert.equal(hit.status, 200);
+    assert.equal(hit.body.score, 85);
+
+    // Expired after 5 minutes
+    assert.equal(getIdempotentResponse(key, now + 6 * 60_000), null);
+  });
+
+  it("defaults feature flags to enabled", () => {
+    const flags = getFeatureFlags();
+    assert.equal(flags.aiReview, true);
+    assert.equal(flags.githubImport, true);
+    assert.equal(flags.docxExport, true);
+    assert.equal(flags.detailedTemplate, true);
+  });
+});

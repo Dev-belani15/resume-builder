@@ -1,15 +1,37 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-serif: var(--font-newsreader), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-ibm-plex-sans), "Segoe UI", Arial, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
 :root {
-  --bg: #f8fafc;
+  --bg: #faf9f6;
   --surface: #ffffff;
-  --desk: #e9eef5;
-  --ink: #0f172a;
-  --muted: #475569;
-  --border: #e2e8f0;
-  --accent: #1d4ed8;
-  --accent-hover: #1e40af;
-  --accent-soft: #eff6ff;
+  --surface-alt: #f2f0eb;
+  --desk: #e9e6de;
+  --ink: #141413;
+  --muted: #57534e;
+  --border: #e4e1d9;
+  --accent: #1b4332;
+  --accent-hover: #143225;
+  --accent-soft: #eef4f0;
+}
+
+.dark {
+  --bg: #111110;
+  --surface: #181816;
+  --surface-alt: #1f1f1c;
+  --desk: #0b0b0a;
+  --ink: #f4f3ee;
+  --muted: #a6a29a;
+  --border: #2c2b27;
+  --accent: #74c69d;
+  --accent-hover: #95d5b2;
+  --accent-soft: #14261d;
 }
 
 @layer base {
@@ -23,8 +45,8 @@
     background-color: var(--bg);
     color: var(--ink);
     accent-color: var(--accent);
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
+    transition: background-color 0.2s ease, color 0.2s ease;
   }
 
   :focus-visible {
@@ -39,19 +61,42 @@
   }
 }
 
-/* Subtle architectural grid for hero canvas */
-.hero-canvas {
-  background-color: #ffffff;
-  background-image:
-    radial-gradient(ellipse 75% 55% at 50% -10%, rgb(29 78 216 / 0.08), transparent 70%),
-    linear-gradient(to right, rgb(15 23 42 / 0.03) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(15 23 42 / 0.03) 1px, transparent 1px);
-  background-size: 100% 100%, 36px 36px, 36px 36px;
+/* Smooth page transitions (respects reduced motion) */
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes toastEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page-enter {
+    animation: pageEnter 0.22s ease-out both;
+  }
+
+  .toast-enter {
+    animation: toastEnter 0.18s ease-out both;
+  }
 }
 
 /* Accessible active nav link underline (not color alone — WCAG 1.4.1) */
 .nav-link[aria-current="page"] {
-  color: var(--accent);
+  color: var(--ink);
   position: relative;
 }
 
@@ -59,16 +104,16 @@
   content: "";
   position: absolute;
   inset: auto 0 -0.25rem;
-  border-block-end: 2px solid var(--accent);
+  border-block-end: 1.5px solid var(--accent);
 }
 
-/* Accessible tab indicator (border on pseudo-element for forced-colors safety) */
+/* Accessible tab indicator */
 .ui-tab {
   position: relative;
 }
 
 .ui-tab[aria-selected="true"] {
-  color: var(--accent);
+  color: var(--ink);
 }
 
 .ui-tab[aria-selected="true"]::after {
@@ -78,12 +123,13 @@
   border-block-end: 2px solid var(--accent);
 }
 
-/* Native <details> accordion with leading rotating marker & smooth animation */
+/* Hairline editorial FAQ accordion */
 .faq-item > summary {
   list-style: none;
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1.5rem;
   cursor: pointer;
 }
 
@@ -91,17 +137,17 @@
   display: none;
 }
 
-.faq-chevron {
-  inline-size: 1rem;
-  block-size: 1rem;
-  flex-shrink: 0;
+.faq-plus {
+  font-family: var(--font-ibm-plex-mono), monospace;
+  font-size: 1rem;
+  line-height: 1;
   color: var(--muted);
-  rotate: -90deg;
+  flex-shrink: 0;
 }
 
-.faq-item[open] > summary .faq-chevron {
-  rotate: 0deg;
+.faq-item[open] > summary .faq-plus {
   color: var(--accent);
+  transform: rotate(45deg);
 }
 
 .faq-item::details-content {
@@ -115,13 +161,13 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .faq-chevron {
-    transition: rotate 0.2s ease, color 0.2s ease;
+  .faq-plus {
+    transition: transform 0.2s ease, color 0.2s ease;
   }
 
   .faq-item::details-content {
     transition: block-size, content-visibility, display;
-    transition-duration: 0.26s;
+    transition-duration: 0.24s;
     transition-timing-function: ease-in-out;
     transition-behavior: allow-discrete;
   }
@@ -132,7 +178,7 @@ dialog.app-dialog {
   padding: 0;
   border: 0;
   background: transparent;
-  max-inline-size: min(36rem, calc(100dvw - 2rem));
+  max-inline-size: min(38rem, calc(100dvw - 2rem));
   inline-size: 100%;
   max-block-size: calc(100dvh - 2.5rem);
   margin: auto;
@@ -144,8 +190,8 @@ dialog.app-dialog:modal {
 }
 
 dialog.app-dialog::backdrop {
-  background: rgb(15 23 42 / 0.48);
-  backdrop-filter: blur(3px);
+  background: rgb(20 20 19 / 0.52);
+  backdrop-filter: blur(2px);
   overflow: hidden;
   overscroll-behavior: contain;
 }
@@ -160,27 +206,25 @@ dialog.app-dialog::backdrop {
   @starting-style {
     dialog.app-dialog[open] {
       opacity: 0;
-      translate: 0 10px;
+      translate: 0 8px;
     }
   }
 }
 
-/* Tactile paper drafting backdrop for live resume preview */
+/* Warm matte paper desk for live resume preview */
 .preview-desk {
   background-color: var(--desk);
-  background-image: radial-gradient(rgb(15 23 42 / 0.05) 1px, transparent 1px);
-  background-size: 16px 16px;
 }
 
-/* Resume preview & print rules — single-column ATS-safe */
+/* Resume preview & print rules — ALWAYS crisp white paper with dark ink */
 .resume-sheet {
   background: #ffffff;
-  color: #0f172a;
-  font-family: "Inter", "Segoe UI", Arial, Helvetica, sans-serif;
-  line-height: 1.4;
+  color: #141413;
+  font-family: var(--font-ibm-plex-sans), "Segoe UI", Arial, Helvetica, sans-serif;
+  line-height: 1.42;
   box-shadow:
-    0 1px 2px rgb(15 23 42 / 0.06),
-    0 12px 28px -10px rgb(15 23 42 / 0.14);
+    0 1px 2px rgb(20 20 19 / 0.08),
+    0 14px 32px -16px rgb(20 20 19 / 0.22);
 }
 
 .resume-entry {
@@ -203,11 +247,44 @@ dialog.app-dialog::backdrop {
   margin: 0.45in 0.5in;
 }
 
+@media screen and (max-width: 639px) {
+  header button, main button, [role="tab"], dialog button {
+    min-height: 44px;
+  }
+
+  header button, main button:has(> svg:only-child) {
+    min-width: 44px;
+  }
+
+  main input:not([type="checkbox"]):not([type="file"]), main textarea,
+  dialog input:not([type="checkbox"]) {
+    min-width: 0;
+    font-size: 16px;
+  }
+
+  main [id] {
+    scroll-margin-top: 7.5rem;
+  }
+
+  .resume-sheet {
+    overflow-wrap: anywhere;
+    padding-inline: 1rem;
+  }
+
+  .resume-entry .shrink-0 {
+    flex-shrink: 1;
+    max-width: 100%;
+  }
+}
+
 @media print {
   html,
-  body {
+  body,
+  .dark,
+  .dark body {
     background: #ffffff !important;
     color: #000000 !important;
+    color-scheme: light !important;
     margin: 0 !important;
     padding: 0 !important;
     width: auto !important;
@@ -217,6 +294,11 @@ dialog.app-dialog::backdrop {
 
   .no-print {
     display: none !important;
+  }
+
+  .page-enter {
+    animation: none !important;
+    transform: none !important;
   }
 
   .preview-desk {

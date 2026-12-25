@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -24,7 +24,10 @@ import {
   maskText,
   restoreText,
 } from "@/lib/mask";
+import { captureError } from "@/lib/error-tracking";
 import type { ImproveApiResponse, TaskType } from "@/lib/ai-types";
+import { AiReviewSkeleton } from "./Skeletons";
+import { useToast } from "./ToastProvider";
 
 interface BulletSuggestion {
   key: string;
@@ -69,27 +72,27 @@ function getScoreTone(score: number): {
 } {
   if (score >= 80) {
     return {
-      text: "text-emerald-700",
+      text: "text-emerald-700 dark:text-emerald-300",
       stroke: "#059669",
       track: "#d1fae5",
-      bg: "bg-emerald-50/70 border-emerald-200",
+      bg: "bg-emerald-50/70 border-emerald-200 dark:bg-emerald-950/35 dark:border-emerald-900",
       label: "Strong",
     };
   }
   if (score >= 60) {
     return {
-      text: "text-blue-700",
-      stroke: "#1d4ed8",
-      track: "#dbeafe",
-      bg: "bg-blue-50/70 border-blue-200",
+      text: "text-[#1B4332] dark:text-[#74C69D] ",
+      stroke: "#1B4332",
+      track: "#dceae0",
+      bg: "bg-[#F2F0EB]/80 border-[#DCE5DF] dark:bg-[#14261D]/60 dark:border-[#2C2B27]",
       label: "Good foundation",
     };
   }
   return {
-    text: "text-amber-700",
+    text: "text-amber-700 dark:text-amber-300",
     stroke: "#d97706",
     track: "#fef3c7",
-    bg: "bg-amber-50/70 border-amber-200",
+    bg: "bg-amber-50/70 border-amber-200 dark:bg-amber-950/35 dark:border-amber-900",
     label: "Needs work",
   };
 }
@@ -107,7 +110,8 @@ function ScoreRing({
 }) {
   const radius = 34;
   const circumference = 2 * Math.PI * radius;
-  const offset = circumference - (Math.max(0, Math.min(100, score)) / 100) * circumference;
+  const offset =
+    circumference - (Math.max(0, Math.min(100, score)) / 100) * circumference;
 
   return (
     <div className="relative flex h-24 w-24 shrink-0 items-center justify-center">
@@ -123,6 +127,7 @@ function ScoreRing({
           fill="none"
           stroke={track}
           strokeWidth="8"
+          className="dark:opacity-25"
         />
         <circle
           cx="44"
@@ -138,15 +143,24 @@ function ScoreRing({
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className={`text-2xl font-bold leading-none tabular-nums ${textClass}`}>
+        <span
+          className={`text-2xl font-bold leading-none tabular-nums ${textClass}`}
+        >
           {score}
         </span>
-        <span className="mt-0.5 text-[10px] font-medium text-slate-500">
+        <span className="mt-0.5 text-[10px] font-medium text-[#6B665F] dark:text-[#8A847A]">
           / 100
         </span>
       </div>
     </div>
   );
+}
+
+function createIdempotencyKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `req-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
 export function AiImprovePanel({
@@ -156,6 +170,9 @@ export function AiImprovePanel({
   onAcceptBullet,
   onAddSuggestedSkill,
 }: AiImprovePanelProps) {
+  const { toast } = useToast();
+  const lastPayloadRef = useRef<{ fingerprint: string; key: string } | null>(null);
+
   const [targetRole, setTargetRole] = useState("");
   const [loading, setLoading] = useState(false);
   const [progressText, setProgressText] = useState("");
@@ -176,13 +193,16 @@ export function AiImprovePanel({
     const plainText = resumeToPlainText(resume);
     if (plainText.length < 20) {
       setError({
-        message: "Your resume is too short to analyze. Add a summary, skills, or experience first.",
+        message:
+          "Your resume is too short to analyze. Add a summary, skills, or experience first.",
       });
       return;
     }
 
     setLoading(true);
-    setProgressText("Masking name, email, phone, and links locally in your browser…");
+    setProgressText(
+      "Masking name, email, phone, and links locally in your browser…",
+    );
 
     try {
       const identity = {
@@ -199,35 +219,48 @@ export function AiImprovePanel({
         text: maskText(b.text, identity).maskedText,
       }));
 
+      // Reuse idempotency key for identical payload retries to avoid duplicate AI calls
+      const payload = JSON.stringify({
+        maskedText,
+        taskType,
+        targetRole: targetRole.trim() || undefined,
+        bullets: maskedBullets.length ? maskedBullets : undefined,
+      });
+      const fingerprint = payload;
+      const idempotencyKey =
+        lastPayloadRef.current?.fingerprint === fingerprint
+          ? lastPayloadRef.current.key
+          : createIdempotencyKey();
+      lastPayloadRef.current = { fingerprint, key: idempotencyKey };
+
       setProgressText("Sending anonymized text for AI review (single request)…");
 
       const response = await fetch("/api/improve", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          maskedText,
-          taskType,
-          targetRole: targetRole.trim() || undefined,
-          bullets: maskedBullets.length > 0 ? maskedBullets : undefined,
-        }),
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": idempotencyKey,
+        },
+        body: payload,
       });
 
       let body: Partial<ImproveApiResponse> & { error?: string; code?: string };
       try {
         body = (await response.json()) as typeof body;
       } catch {
-        throw new Error("Received an unreadable response from the server. Please retry.");
+        throw new Error(
+          "Received an unreadable response from the server. Please retry.",
+        );
       }
 
       if (!response.ok) {
-        setError({
-          message:
-            body.error ||
-            (response.status === 429
-              ? "Rate limit reached. Please wait a few seconds and retry."
-              : "AI analysis failed. Please try again. Your resume was not modified."),
-          code: body.code,
-        });
+        const message =
+          body.error ||
+          (response.status === 429
+            ? "Rate limit reached. Please wait a few seconds and retry."
+            : "AI analysis failed. Please try again. Your resume was not modified.");
+        setError({ message, code: body.code });
+        toast({ variant: "error", message: "AI review failed. Check the panel details." });
         return;
       }
 
@@ -261,7 +294,10 @@ export function AiImprovePanel({
         .map((item, idx): BulletSuggestion | null => {
           const restoredOrig = restore(item.original).trim();
           const restoredImp = restore(item.improved).trim();
-          if (!restoredImp || restoredOrig.toLowerCase() === restoredImp.toLowerCase()) {
+          if (
+            !restoredImp ||
+            restoredOrig.toLowerCase() === restoredImp.toLowerCase()
+          ) {
             return null;
           }
 
@@ -288,7 +324,9 @@ export function AiImprovePanel({
             original: matchedRef ? matchedRef.text : restoredOrig,
             improved: restoredImp,
             reason: item.reason ? restore(item.reason) : "",
-            status: (blockedReason ? "rejected" : "pending") as BulletSuggestion["status"],
+            status: (blockedReason
+              ? "rejected"
+              : "pending") as BulletSuggestion["status"],
             blockedReason,
           };
         })
@@ -308,9 +346,10 @@ export function AiImprovePanel({
         restoredSummary.length > 0 &&
         restoredSummary.toLowerCase() !== resume.summary.trim().toLowerCase();
 
+      const nextScore = Math.round(Math.max(0, Math.min(100, body.score)));
       setAddedSkills({});
       setReview({
-        score: Math.round(Math.max(0, Math.min(100, body.score))),
+        score: nextScore,
         scoreReasons: cleanReasons,
         missingSections: cleanMissing,
         suggestedSkills: cleanSkills,
@@ -326,13 +365,20 @@ export function AiImprovePanel({
         provider: body.provider === "gemini" ? "gemini" : "groq",
         maskedCounts: counts,
       });
+
+      toast({
+        variant: "success",
+        message: `AI review ready — Score: ${nextScore}/100.`,
+      });
     } catch (err) {
+      captureError(err, { area: "ai-review", action: "improve" });
       setError({
         message:
           err instanceof Error
             ? err.message
             : "Network error while contacting the AI service. Please check your connection and retry.",
       });
+      toast({ variant: "error", message: "Could not complete AI review." });
     } finally {
       setLoading(false);
       setProgressText("");
@@ -342,7 +388,14 @@ export function AiImprovePanel({
   const handleSummaryDecision = (decision: "accepted" | "rejected") => {
     if (!review?.summary || review.summary.blockedReason) return;
     if (decision === "accepted") {
+      if (resume.summary.trim() !== review.summary.original) {
+        toast({ variant: "info", message: "Your summary has changed. Run the review again for an updated suggestion." });
+        return;
+      }
       onAcceptSummary(review.summary.improved);
+      toast({ variant: "success", message: "Summary rewrite applied." });
+    } else {
+      toast({ variant: "info", message: "Summary suggestion dismissed." });
     }
     setReview({
       ...review,
@@ -359,7 +412,16 @@ export function AiImprovePanel({
     if (!target || target.blockedReason) return;
 
     if (decision === "accepted" && target.ref) {
-      onAcceptBullet(target.ref, target.improved);
+      const ref = target.ref;
+      const entry = resume[ref.section].find(item => item.id === ref.entryId);
+      if (entry?.bullets[ref.bulletIndex]?.trim() !== ref.text) {
+        toast({ variant: "info", message: "This bullet has changed. Run the review again for an updated suggestion." });
+        return;
+      }
+      onAcceptBullet(ref, target.improved);
+      toast({ variant: "success", message: "Bullet updated." });
+    } else if (decision === "rejected") {
+      toast({ variant: "info", message: "Bullet suggestion dismissed." });
     }
 
     setReview({
@@ -386,17 +448,20 @@ export function AiImprovePanel({
   return (
     <section
       aria-label="AI resume improvement"
-      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
+      className="rounded-lg border border-[#E4E1D9] bg-white p-5 shadow-xs dark:border-[#2C2B27] dark:bg-[#141413] sm:p-6"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-            <Sparkles className="h-4.5 w-4.5 text-blue-700" aria-hidden="true" />
+          <h2 className="flex items-center gap-2 text-base font-semibold text-[#141413] dark:text-[#F4F3EE]">
+            <Sparkles
+              className="h-4.5 w-4.5 text-[#1B4332] dark:text-[#74C69D] "
+              aria-hidden="true"
+            />
             AI Resume Review
           </h2>
-          <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-600">
+          <p className="mt-1 flex items-center gap-1.5 text-xs text-[#57534E] dark:text-[#8A847A]">
             <ShieldCheck
-              className="h-3.5 w-3.5 shrink-0 text-blue-700"
+              className="h-3.5 w-3.5 shrink-0 text-[#1B4332] dark:text-[#74C69D] "
               aria-hidden="true"
             />
             Name, email, phone, and links are masked locally before any AI call.
@@ -407,14 +472,18 @@ export function AiImprovePanel({
           type="button"
           onClick={runAnalysis}
           disabled={loading}
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-medium text-white shadow-xs transition-colors hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#1B4332] dark:bg-[#74C69D] dark:text-[#111110] px-4 py-2.5 text-sm font-medium text-white shadow-xs transition-colors hover:bg-[#143225] dark:hover:bg-[#95D5B2] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {loading ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           ) : (
             <Sparkles className="h-4 w-4" aria-hidden="true" />
           )}
-          {loading ? "Analyzing…" : review ? "Re-run AI review" : "Improve with AI"}
+          {loading
+            ? "Analyzing…"
+            : review
+              ? "Re-run AI review"
+              : "Improve with AI"}
         </button>
       </div>
 
@@ -422,7 +491,7 @@ export function AiImprovePanel({
       <div className="mt-4">
         <label
           htmlFor="ai-target-role"
-          className="block text-xs font-medium text-slate-600"
+          className="block text-xs font-medium text-[#57534E] dark:text-[#8A847A]"
         >
           Target role (optional — tailors feedback without inventing facts)
         </label>
@@ -432,39 +501,31 @@ export function AiImprovePanel({
           value={targetRole}
           onChange={(e) => setTargetRole(e.target.value)}
           placeholder="e.g. Frontend Software Engineer"
-          className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-700/15"
+          className="mt-1 w-full rounded-lg border border-[#E4E1D9] bg-[#F2F0EB] px-3 py-2 text-sm text-[#141413] placeholder:text-[#8A847A] focus:border-[#1B4332] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1B4332]/15 dark:border-[#3A3832] dark:bg-[#1F1F1C] dark:text-[#F4F3EE]"
         />
       </div>
 
-      {/* Loading state */}
+      {/* Loading skeleton */}
       {loading && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="mt-4 flex items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800"
-        >
-          <Loader2
-            className="h-4 w-4 shrink-0 animate-spin"
-            aria-hidden="true"
-          />
-          <span>{progressText || "Working on your anonymized resume…"}</span>
-        </div>
+        <AiReviewSkeleton
+          message={progressText || "Working on your anonymized resume…"}
+        />
       )}
 
       {/* Error state */}
       {error && !loading && (
         <div
           role="alert"
-          className="mt-4 flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 p-4 sm:flex-row sm:items-center sm:justify-between"
+          className="mt-4 flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-900/70 dark:bg-red-950/40 sm:flex-row sm:items-center sm:justify-between"
         >
-          <div className="flex items-start gap-2.5 text-sm text-red-800">
+          <div className="flex items-start gap-2.5 text-sm text-red-800 dark:text-red-200">
             <AlertTriangle
-              className="mt-0.5 h-4 w-4 shrink-0 text-red-600"
+              className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400"
               aria-hidden="true"
             />
             <div>
               <p className="font-medium">Could not complete AI review</p>
-              <p className="mt-0.5 text-xs leading-relaxed text-red-700">
+              <p className="mt-0.5 text-xs leading-relaxed text-red-700 dark:text-red-300">
                 {error.message}
               </p>
             </div>
@@ -472,7 +533,7 @@ export function AiImprovePanel({
           <button
             type="button"
             onClick={runAnalysis}
-            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 dark:border-red-800 dark:bg-[#141413] dark:text-red-300 dark:hover:bg-red-950"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             Retry
@@ -482,9 +543,8 @@ export function AiImprovePanel({
 
       {/* Results panel */}
       {review && tone && !loading && (
-        <div className="mt-6 space-y-6 border-t border-slate-200 pt-6">
-          {/* Score card with circular gauge */}
-          <div className={`rounded-2xl border p-5 ${tone.bg}`}>
+        <div className="mt-6 space-y-6 border-t border-[#E4E1D9] pt-6 dark:border-[#2C2B27]">
+          <div className={`rounded-lg border p-5 ${tone.bg}`}>
             <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
               <ScoreRing
                 score={review.score}
@@ -495,22 +555,22 @@ export function AiImprovePanel({
 
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-600">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#C9C6BE]">
                     ATS &amp; Clarity Score
                   </p>
                   <span
-                    className={`rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ring-black/5 ${tone.text}`}
+                    className={`rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ring-black/5 dark:bg-[#141413] ${tone.text}`}
                   >
                     {tone.label}
                   </span>
                 </div>
 
                 {review.scoreReasons.length > 0 && (
-                  <ul className="mt-2.5 space-y-1 text-sm text-slate-700">
+                  <ul className="mt-2.5 space-y-1 text-sm text-[#3F3D39] dark:text-[#E5E3DC]">
                     {review.scoreReasons.map((reason, idx) => (
                       <li key={idx} className="flex items-start gap-2">
                         <span
-                          className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-500"
+                          className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#57534E] dark:bg-[#A6A29A]"
                           aria-hidden="true"
                         />
                         <span>{reason}</span>
@@ -519,15 +579,18 @@ export function AiImprovePanel({
                   </ul>
                 )}
 
-                <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-0.5 font-medium text-slate-700">
-                    <ShieldCheck className="h-3 w-3 text-blue-700" aria-hidden="true" />
+                <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-[#57534E] dark:text-[#C9C6BE]">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-0.5 font-medium text-[#3F3D39] dark:bg-[#141413]/80 dark:text-[#E5E3DC]">
+                    <ShieldCheck
+                      className="h-3 w-3 text-[#1B4332] dark:text-[#74C69D] "
+                      aria-hidden="true"
+                    />
                     Masked: {review.maskedCounts.names} name ·{" "}
                     {review.maskedCounts.emails} email ·{" "}
                     {review.maskedCounts.phones} phone ·{" "}
                     {review.maskedCounts.links} link
                   </span>
-                  <span className="rounded-full bg-white/70 px-2 py-0.5 font-mono text-[10px] text-slate-500">
+                  <span className="rounded-full bg-white/70 px-2 py-0.5 font-mono text-[10px] text-[#6B665F] dark:bg-[#141413]/60 dark:text-[#8A847A]">
                     {review.provider}
                   </span>
                 </div>
@@ -535,20 +598,19 @@ export function AiImprovePanel({
             </div>
           </div>
 
-          {/* Missing sections + Suggested skills */}
           {(review.missingSections.length > 0 ||
             review.suggestedSkills.length > 0) && (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {review.missingSections.length > 0 && (
-                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
+                <div className="rounded-xl border border-[#E4E1D9] bg-[#F6F4EF] p-4 dark:border-[#2C2B27] dark:bg-[#1F1F1C]/80">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#3F3D39] dark:text-[#C9C6BE]">
                     Missing or thin sections
                   </h3>
                   <div className="mt-2.5 flex flex-wrap gap-2">
                     {review.missingSections.map((section, idx) => (
                       <span
                         key={idx}
-                        className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800"
+                        className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
                       >
                         {section}
                       </span>
@@ -558,11 +620,11 @@ export function AiImprovePanel({
               )}
 
               {review.suggestedSkills.length > 0 && (
-                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
+                <div className="rounded-xl border border-[#E4E1D9] bg-[#F6F4EF] p-4 dark:border-[#2C2B27] dark:bg-[#1F1F1C]/80">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#3F3D39] dark:text-[#C9C6BE]">
                     Suggested skills to consider
                   </h3>
-                  <p className="mt-1 text-[11px] text-slate-500">
+                  <p className="mt-1 text-[11px] text-[#6B665F] dark:text-[#8A847A]">
                     Only add skills you genuinely know.
                   </p>
                   <div className="mt-2.5 flex flex-wrap gap-2">
@@ -579,11 +641,15 @@ export function AiImprovePanel({
                               ...prev,
                               [skill]: true,
                             }));
+                            toast({
+                              variant: "success",
+                              message: `Added "${skill}" to Skills.`,
+                            });
                           }}
                           className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
                             alreadyAdded
-                              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                              : "border-blue-200 bg-white text-blue-700 hover:bg-blue-50"
+                              ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                              : "border-[#DCE5DF] bg-white text-[#1B4332] dark:text-[#74C69D] hover:bg-[#EEF4F0] dark:border-[#2C2B27] dark:bg-[#141413]  dark:hover:bg-[#1B3327]"
                           }`}
                         >
                           {alreadyAdded ? (
@@ -596,7 +662,7 @@ export function AiImprovePanel({
                       ) : (
                         <span
                           key={idx}
-                          className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700"
+                          className="rounded-md border border-[#E4E1D9] bg-white px-2.5 py-1 text-xs font-medium text-[#3F3D39] dark:border-[#3A3832] dark:bg-[#141413] dark:text-[#C9C6BE]"
                         >
                           {skill}
                         </span>
@@ -608,60 +674,58 @@ export function AiImprovePanel({
             </div>
           )}
 
-          {/* Review progress header */}
           {totalItems > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-              <span className="font-semibold text-slate-900">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E] dark:text-[#8A847A]">
+              <span className="font-semibold text-[#141413] dark:text-[#F4F3EE]">
                 Proposed edits ({totalItems})
               </span>
               <span className="tabular-nums">
                 {reviewedCount}/{totalItems} reviewed ·{" "}
-                <span className="font-medium text-emerald-700">
+                <span className="font-medium text-emerald-700 dark:text-emerald-400">
                   {acceptedCount} accepted
                 </span>
               </span>
             </div>
           )}
 
-          {/* Summary before/after */}
           {review.summary && (
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+            <div className="rounded-xl border border-[#E4E1D9] bg-white p-4 shadow-xs dark:border-[#2C2B27] dark:bg-[#141413]">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-slate-900">
+                <h3 className="text-sm font-semibold text-[#141413] dark:text-[#F4F3EE]">
                   Suggested summary rewrite
                 </h3>
                 {review.summary.status === "accepted" && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">
                     <Check className="h-3 w-3" aria-hidden="true" /> Accepted
                   </span>
                 )}
                 {review.summary.status === "rejected" && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#EFECE6] px-2.5 py-0.5 text-xs font-medium text-[#57534E] dark:bg-[#1F1F1C] dark:text-[#8A847A]">
                     <X className="h-3 w-3" aria-hidden="true" /> Rejected
                   </span>
                 )}
               </div>
 
               {review.summary.blockedReason ? (
-                <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
                   {review.summary.blockedReason}
                 </p>
               ) : (
                 <>
                   <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    <div className="rounded-lg border border-[#E4E1D9] bg-[#F2F0EB] p-3 dark:border-[#2C2B27] dark:bg-[#1F1F1C]">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B665F] dark:text-[#8A847A]">
                         Before
                       </p>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-600 line-through decoration-slate-400/70">
+                      <p className="mt-1 text-xs leading-relaxed text-[#57534E] line-through decoration-[#8A847A]/70 dark:text-[#8A847A]">
                         {review.summary.original || "(Empty summary)"}
                       </p>
                     </div>
-                    <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3">
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-blue-700">
+                    <div className="rounded-lg border border-[#DCE5DF] bg-[#EEF4F0]/60 p-3 dark:border-[#2C2B27] dark:bg-[#14261D]/70">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#1B4332] dark:text-[#74C69D] ">
                         After (suggested)
                       </p>
-                      <p className="mt-1 text-xs font-medium leading-relaxed text-slate-900">
+                      <p className="mt-1 text-xs font-medium leading-relaxed text-[#141413] dark:text-[#F4F3EE]">
                         {review.summary.improved}
                       </p>
                     </div>
@@ -672,7 +736,7 @@ export function AiImprovePanel({
                       <button
                         type="button"
                         onClick={() => handleSummaryDecision("accepted")}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-800"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B4332] dark:bg-[#74C69D] dark:text-[#111110] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#143225] dark:hover:bg-[#95D5B2]"
                       >
                         <Check className="h-3.5 w-3.5" aria-hidden="true" />
                         Accept summary
@@ -680,7 +744,7 @@ export function AiImprovePanel({
                       <button
                         type="button"
                         onClick={() => handleSummaryDecision("rejected")}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E1D9] bg-white px-3 py-1.5 text-xs font-medium text-[#3F3D39] hover:bg-[#F2F0EB] dark:border-[#3A3832] dark:bg-[#1F1F1C] dark:text-[#E5E3DC] dark:hover:bg-[#2C2B27]"
                       >
                         <X className="h-3.5 w-3.5" aria-hidden="true" />
                         Reject
@@ -692,57 +756,56 @@ export function AiImprovePanel({
             </div>
           )}
 
-          {/* Bullet rewrites before/after */}
           {review.bullets.length > 0 && (
             <div className="space-y-3">
               {review.bullets.map((item) => (
                 <div
                   key={item.key}
-                  className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
+                  className="rounded-xl border border-[#E4E1D9] bg-white p-4 shadow-xs dark:border-[#2C2B27] dark:bg-[#141413]"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-slate-600">
+                    <span className="text-xs font-medium text-[#57534E] dark:text-[#8A847A]">
                       {item.ref ? item.ref.entryLabel : "Bullet suggestion"}
                     </span>
                     {item.status === "accepted" && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">
                         <Check className="h-3 w-3" aria-hidden="true" /> Accepted
                       </span>
                     )}
                     {item.status === "rejected" && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#EFECE6] px-2.5 py-0.5 text-xs font-medium text-[#57534E] dark:bg-[#1F1F1C] dark:text-[#8A847A]">
                         <X className="h-3 w-3" aria-hidden="true" /> Rejected
                       </span>
                     )}
                   </div>
 
                   {item.blockedReason ? (
-                    <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                    <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
                       {item.blockedReason}
                     </p>
                   ) : (
                     <>
                       <div className="mt-2.5 grid grid-cols-1 gap-3 md:grid-cols-2">
-                        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                        <div className="rounded-lg border border-[#E4E1D9] bg-[#F2F0EB] p-3 dark:border-[#2C2B27] dark:bg-[#1F1F1C]">
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B665F] dark:text-[#8A847A]">
                             Before
                           </p>
-                          <p className="mt-1 text-xs leading-relaxed text-slate-600 line-through decoration-slate-400/70">
+                          <p className="mt-1 text-xs leading-relaxed text-[#57534E] line-through decoration-[#8A847A]/70 dark:text-[#8A847A]">
                             {item.original}
                           </p>
                         </div>
-                        <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3">
-                          <p className="text-[11px] font-semibold uppercase tracking-wider text-blue-700">
+                        <div className="rounded-lg border border-[#DCE5DF] bg-[#EEF4F0]/60 p-3 dark:border-[#2C2B27] dark:bg-[#14261D]/70">
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#1B4332] dark:text-[#74C69D] ">
                             After (suggested)
                           </p>
-                          <p className="mt-1 text-xs font-medium leading-relaxed text-slate-900">
+                          <p className="mt-1 text-xs font-medium leading-relaxed text-[#141413] dark:text-[#F4F3EE]">
                             {item.improved}
                           </p>
                         </div>
                       </div>
 
                       {item.reason && (
-                        <p className="mt-2 text-xs text-slate-500">
+                        <p className="mt-2 text-xs text-[#6B665F] dark:text-[#8A847A]">
                           Why: {item.reason}
                         </p>
                       )}
@@ -760,7 +823,7 @@ export function AiImprovePanel({
                                 ? "Could not match this bullet back to an editable entry."
                                 : undefined
                             }
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B4332] dark:bg-[#74C69D] dark:text-[#111110] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#143225] dark:hover:bg-[#95D5B2] disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             <Check className="h-3.5 w-3.5" aria-hidden="true" />
                             Accept change
@@ -770,7 +833,7 @@ export function AiImprovePanel({
                             onClick={() =>
                               handleBulletDecision(item.key, "rejected")
                             }
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E1D9] bg-white px-3 py-1.5 text-xs font-medium text-[#3F3D39] hover:bg-[#F2F0EB] dark:border-[#3A3832] dark:bg-[#1F1F1C] dark:text-[#E5E3DC] dark:hover:bg-[#2C2B27]"
                           >
                             <X className="h-3.5 w-3.5" aria-hidden="true" />
                             Reject
@@ -785,7 +848,7 @@ export function AiImprovePanel({
           )}
 
           {!review.summary && review.bullets.length === 0 && (
-            <p className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+            <p className="rounded-lg border border-[#E4E1D9] bg-[#F2F0EB] px-4 py-3 text-sm text-[#57534E] dark:border-[#2C2B27] dark:bg-[#1F1F1C]/80 dark:text-[#C9C6BE]">
               No text rewrites were suggested — your existing phrasing looks
               clean based on the current content.
             </p>

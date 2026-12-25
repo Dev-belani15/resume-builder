@@ -18,13 +18,13 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
 
   if (empty) {
     return (
-      <div className="resume-sheet flex min-h-[520px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
-        <p className="text-base font-semibold text-slate-700">
+      <div className="resume-sheet flex min-h-[520px] flex-col items-center justify-center border border-dashed border-[#D5D0C5] bg-white p-10 text-center">
+        <p className="text-base font-semibold text-[#3F3D39]">
           Your live resume preview will appear here
         </p>
-        <p className="mt-2 max-w-sm text-sm text-slate-500">
+        <p className="mt-2 max-w-sm text-sm text-[#6B665F]">
           Start typing in the form on the left, or click{" "}
-          <span className="font-medium text-slate-700">Load sample</span> to see
+          <span className="font-medium text-[#3F3D39]">Load sample</span> to see
           how both single-column ATS-safe templates look.
         </p>
       </div>
@@ -61,17 +61,20 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
     });
   }
   filledLinks.forEach((link, idx) => {
+    const safeHref = ensureHref(link);
     contactItems.push({
       key: `link-${idx}`,
-      content: (
+      content: safeHref ? (
         <a
-          href={ensureHref(link)}
+          href={safeHref}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-blue-700 hover:underline"
+          className="text-[#1B4332] hover:underline"
         >
           {cleanUrlDisplay(link)}
         </a>
+      ) : (
+        <span>{cleanUrlDisplay(link)}</span>
       ),
     });
   });
@@ -107,7 +110,7 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
       id="resume-print-root"
       data-template={template}
       aria-label="Resume preview"
-      className={`resume-sheet rounded-xl border border-slate-200 bg-white shadow-xs ${
+      className={`resume-sheet border border-[#E4E1D9] bg-white shadow-xs ${
         isDetailed
           ? "px-8 py-9 text-[13.5px] leading-[1.52] sm:px-10 sm:py-11"
           : "px-6 py-7 text-[12.5px] leading-[1.38] sm:px-8 sm:py-8"
@@ -122,8 +125,8 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
         >
           {basics.name.trim() && (
             <h1
-              className={`font-bold tracking-tight text-slate-900 ${
-                isDetailed ? "text-[26px] leading-tight" : "text-[23px] leading-tight"
+              className={`font-serif font-medium tracking-[-0.02em] text-[#141413] ${
+                isDetailed ? "text-[29px] leading-tight" : "text-[26px] leading-tight"
               }`}
             >
               {basics.name.trim()}
@@ -131,7 +134,7 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
           )}
           {basics.title.trim() && (
             <p
-              className={`mt-0.5 text-slate-600 ${
+              className={`mt-0.5 text-[#57534E] ${
                 isDetailed ? "text-[14.5px] font-medium" : "text-[13px]"
               }`}
             >
@@ -140,14 +143,14 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
           )}
           {contactItems.length > 0 && (
             <p
-              className={`mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-slate-600 ${
+              className={`mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-[#57534E] ${
                 isDetailed ? "justify-start" : "justify-center"
               }`}
             >
               {contactItems.map((item, idx) => (
                 <span key={item.key} className="inline-flex items-center gap-2">
                   {idx > 0 && (
-                    <span className="text-slate-300" aria-hidden="true">
+                    <span className="text-[#C9C6BE]" aria-hidden="true">
                       •
                     </span>
                   )}
@@ -162,10 +165,10 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
       {/* Summary */}
       {data.summary.trim() && (
         <section className={`resume-section ${isDetailed ? "mb-5" : "mb-3.5"}`}>
-          <h2 className="resume-section-heading mb-1.5 border-b border-blue-700 pb-0.5 text-[11.5px] font-bold uppercase tracking-[0.08em] text-blue-700">
+          <h2 className="resume-section-heading mb-1.5 border-b border-[#1B4332] pb-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#1B4332]">
             Summary
           </h2>
-          <p className="text-slate-800 whitespace-pre-line">
+          <p className="text-[#262522] whitespace-pre-line">
             {data.summary.trim()}
           </p>
         </section>
@@ -174,7 +177,7 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
       {/* Skills */}
       {filledSkills.length > 0 && (
         <section className={`resume-section ${isDetailed ? "mb-5" : "mb-3.5"}`}>
-          <h2 className="resume-section-heading mb-1.5 border-b border-blue-700 pb-0.5 text-[11.5px] font-bold uppercase tracking-[0.08em] text-blue-700">
+          <h2 className="resume-section-heading mb-1.5 border-b border-[#1B4332] pb-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#1B4332]">
             Skills
           </h2>
           <div className={isDetailed ? "space-y-1.5" : "space-y-0.5"}>
@@ -184,9 +187,9 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
                 .filter(Boolean)
                 .join(", ");
               return (
-                <p key={group.id} className="resume-bullet text-slate-800">
+                <p key={group.id} className="resume-bullet text-[#262522]">
                   {group.category.trim() && (
-                    <span className="font-semibold text-slate-900">
+                    <span className="font-semibold text-[#141413]">
                       {group.category.trim()}:{" "}
                     </span>
                   )}
@@ -201,7 +204,7 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
       {/* Experience */}
       {filledExp.length > 0 && (
         <section className={`resume-section ${isDetailed ? "mb-5" : "mb-3.5"}`}>
-          <h2 className="resume-section-heading mb-1.5 border-b border-blue-700 pb-0.5 text-[11.5px] font-bold uppercase tracking-[0.08em] text-blue-700">
+          <h2 className="resume-section-heading mb-1.5 border-b border-[#1B4332] pb-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#1B4332]">
             Experience
           </h2>
           <div className={isDetailed ? "space-y-4" : "space-y-2.5"}>
@@ -213,32 +216,32 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
               return (
                 <div key={exp.id} className="resume-entry">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-                    <div className="text-slate-900">
+                    <div className="text-[#141413]">
                       {exp.role.trim() && (
                         <span className="font-semibold">{exp.role.trim()}</span>
                       )}
                       {exp.company.trim() && (
-                        <span className="text-slate-700">
+                        <span className="text-[#3F3D39]">
                           {exp.role.trim() ? " | " : ""}
                           {exp.company.trim()}
                         </span>
                       )}
                       {exp.location.trim() && (
-                        <span className="text-[11.5px] italic text-slate-500">
+                        <span className="text-[11.5px] italic text-[#6B665F]">
                           {" "}
                           — {exp.location.trim()}
                         </span>
                       )}
                     </div>
                     {dates && (
-                      <span className="text-[11.5px] text-slate-600 shrink-0">
+                      <span className="text-[11.5px] text-[#57534E] shrink-0">
                         {dates}
                       </span>
                     )}
                   </div>
                   {bullets.length > 0 && (
                     <ul
-                      className={`mt-1 list-disc pl-4.5 text-slate-800 ${
+                      className={`mt-1 list-disc pl-4.5 text-[#262522] ${
                         isDetailed ? "space-y-1" : "space-y-0.5"
                       }`}
                     >
@@ -259,7 +262,7 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
       {/* Projects */}
       {filledProjects.length > 0 && (
         <section className={`resume-section ${isDetailed ? "mb-5" : "mb-3.5"}`}>
-          <h2 className="resume-section-heading mb-1.5 border-b border-blue-700 pb-0.5 text-[11.5px] font-bold uppercase tracking-[0.08em] text-blue-700">
+          <h2 className="resume-section-heading mb-1.5 border-b border-[#1B4332] pb-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#1B4332]">
             Projects
           </h2>
           <div className={isDetailed ? "space-y-3.5" : "space-y-2"}>
@@ -274,36 +277,43 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
                   <div className="flex flex-wrap items-baseline justify-between gap-x-4">
                     <div>
                       {proj.name.trim() && (
-                        <span className="font-semibold text-slate-900">
+                        <span className="font-semibold text-[#141413]">
                           {proj.name.trim()}
                         </span>
                       )}
                       {techStr && (
-                        <span className="text-[11.5px] italic text-slate-600">
+                        <span className="text-[11.5px] italic text-[#57534E]">
                           {proj.name.trim() ? " — " : ""}
                           {techStr}
                         </span>
                       )}
                     </div>
-                    {proj.link.trim() && (
-                      <a
-                        href={ensureHref(proj.link)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[11.5px] text-blue-700 hover:underline shrink-0"
-                      >
-                        {cleanUrlDisplay(proj.link)}
-                      </a>
-                    )}
+                    {proj.link.trim() && (() => {
+                      const safeHref = ensureHref(proj.link);
+                      return safeHref ? (
+                        <a
+                          href={safeHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[11.5px] text-[#1B4332] hover:underline shrink-0"
+                        >
+                          {cleanUrlDisplay(proj.link)}
+                        </a>
+                      ) : (
+                        <span className="text-[11.5px] text-[#57534E] shrink-0">
+                          {cleanUrlDisplay(proj.link)}
+                        </span>
+                      );
+                    })()}
                   </div>
                   {isDetailed && (proj.description ?? "").trim() && (
-                    <p className="mt-0.5 text-[12px] italic text-slate-600">
+                    <p className="mt-0.5 text-[12px] italic text-[#57534E]">
                       {proj.description!.trim()}
                     </p>
                   )}
                   {bullets.length > 0 && (
                     <ul
-                      className={`mt-1 list-disc pl-4.5 text-slate-800 ${
+                      className={`mt-1 list-disc pl-4.5 text-[#262522] ${
                         isDetailed ? "space-y-1" : "space-y-0.5"
                       }`}
                     >
@@ -324,32 +334,32 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
       {/* Education */}
       {filledEdu.length > 0 && (
         <section className={`resume-section ${isDetailed ? "mb-5" : "mb-3.5"}`}>
-          <h2 className="resume-section-heading mb-1.5 border-b border-blue-700 pb-0.5 text-[11.5px] font-bold uppercase tracking-[0.08em] text-blue-700">
+          <h2 className="resume-section-heading mb-1.5 border-b border-[#1B4332] pb-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#1B4332]">
             Education
           </h2>
           <div className={isDetailed ? "space-y-2.5" : "space-y-1.5"}>
             {filledEdu.map((edu) => (
               <div key={edu.id} className="resume-entry">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-                  <div className="text-slate-900">
+                  <div className="text-[#141413]">
                     {edu.school.trim() && (
                       <span className="font-semibold">{edu.school.trim()}</span>
                     )}
                     {edu.degree.trim() && (
-                      <span className="text-slate-700">
+                      <span className="text-[#3F3D39]">
                         {edu.school.trim() ? " | " : ""}
                         {edu.degree.trim()}
                       </span>
                     )}
                   </div>
                   {edu.years.trim() && (
-                    <span className="text-[11.5px] text-slate-600 shrink-0">
+                    <span className="text-[11.5px] text-[#57534E] shrink-0">
                       {edu.years.trim()}
                     </span>
                   )}
                 </div>
                 {edu.notes.trim() && (
-                  <p className="mt-0.5 text-[11.5px] text-slate-600">
+                  <p className="mt-0.5 text-[11.5px] text-[#57534E]">
                     {edu.notes.trim()}
                   </p>
                 )}
@@ -362,10 +372,10 @@ export function ResumePreview({ data, template }: ResumePreviewProps) {
       {/* Extras */}
       {filledExtras.length > 0 && (
         <section className="resume-section">
-          <h2 className="resume-section-heading mb-1.5 border-b border-blue-700 pb-0.5 text-[11.5px] font-bold uppercase tracking-[0.08em] text-blue-700">
+          <h2 className="resume-section-heading mb-1.5 border-b border-[#1B4332] pb-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#1B4332]">
             Additional
           </h2>
-          <ul className="list-disc space-y-0.5 pl-4.5 text-slate-800">
+          <ul className="list-disc space-y-0.5 pl-4.5 text-[#262522]">
             {filledExtras.map((extra, idx) => (
               <li key={idx} className="resume-bullet">
                 {extra}

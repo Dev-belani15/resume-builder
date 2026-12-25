@@ -84,6 +84,7 @@ async function extractPdfText(buffer: ArrayBuffer): Promise<{ text: string; page
     );
   }
 
+  const pageCount = doc.numPages;
   const pages: string[] = [];
 
   for (let i = 1; i <= doc.numPages; i += 1) {
@@ -131,7 +132,7 @@ async function extractPdfText(buffer: ArrayBuffer): Promise<{ text: string; page
     );
   }
 
-  return { text: fullText, pageCount: doc.numPages };
+  return { text: fullText, pageCount };
 }
 
 async function extractDocxText(buffer: ArrayBuffer): Promise<string> {

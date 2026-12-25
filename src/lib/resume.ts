@@ -1,3 +1,5 @@
+import { safeHttpUrl } from "./url";
+
 export type TemplateId = "clean" | "detailed";
 
 export interface ResumeBasics {
@@ -183,10 +185,7 @@ export function cleanUrlDisplay(url: string): string {
 }
 
 export function ensureHref(url: string): string {
-  const trimmed = url.trim();
-  if (!trimmed) return "";
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  return `https://${trimmed}`;
+  return safeHttpUrl(url);
 }
 
 export function hasNonEmptyValues(arr: string[] | undefined): boolean {

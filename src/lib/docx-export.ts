@@ -31,9 +31,9 @@ export async function generateResumeDocx(
   const headingSize = isDetailed ? 22 : 20;
   const nameSize = isDetailed ? 44 : 40;
   const titleSize = isDetailed ? 23 : 21;
-  const accentColor = "1D4ED8";
-  const inkColor = "0F172A";
-  const mutedColor = "475569";
+  const accentColor = "1B4332";
+  const inkColor = "141413";
+  const mutedColor = "57534E";
 
   // Content width in twips for Letter (8.5in = 12240 twips) minus 0.5in margins each side (1440)
   const contentWidthTwips = isDetailed ? 10440 : 10800; // 0.6in vs 0.5in margins
