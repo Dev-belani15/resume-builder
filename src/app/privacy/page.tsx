@@ -114,17 +114,6 @@ export default function PrivacyPage() {
           </div>
         </section>
 
-        <section className="mt-10 border-l-2 border-[#9A3412] bg-[#F2F0EB]/70 py-4 pl-5 pr-5 text-sm leading-relaxed text-[#57534E] dark:border-[#F59E0B] dark:bg-[#181816] dark:text-[#A6A29A]">
-          <strong className="font-semibold text-[#141413] dark:text-[#F4F3EE]">
-            One practical note:
-          </strong>{" "}
-          Masking strips your name, email, phone numbers, and URLs, but remove
-          any unusually specific private details (such as a home street address
-          or confidential internal codename) before clicking{" "}
-          <strong>Improve with AI</strong>. GitHub import contacts GitHub&apos;s
-          public API directly from your browser.
-        </section>
-
         <div className="mt-10 flex flex-wrap gap-3">
           <Link
             href="/improve"
