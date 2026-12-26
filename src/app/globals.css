@@ -3,9 +3,9 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-serif: var(--font-newsreader), Georgia, "Times New Roman", serif;
-  --font-sans: var(--font-ibm-plex-sans), "Segoe UI", Arial, sans-serif;
-  --font-mono: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-sans: "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 :root {
@@ -138,7 +138,7 @@
 }
 
 .faq-plus {
-  font-family: var(--font-ibm-plex-mono), monospace;
+  font-family: "IBM Plex Mono", monospace;
   font-size: 1rem;
   line-height: 1;
   color: var(--muted);
@@ -220,7 +220,7 @@ dialog.app-dialog::backdrop {
 .resume-sheet {
   background: #ffffff;
   color: #141413;
-  font-family: var(--font-ibm-plex-sans), "Segoe UI", Arial, Helvetica, sans-serif;
+  font-family: "IBM Plex Sans", "Segoe UI", Arial, Helvetica, sans-serif;
   line-height: 1.42;
   box-shadow:
     0 1px 2px rgb(20 20 19 / 0.08),
