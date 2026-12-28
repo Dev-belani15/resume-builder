@@ -253,6 +253,14 @@ export function AiImprovePanel({
         );
       }
 
+      if (!response.ok && (response.status >= 500 || response.status === 429 || body.code === "MISSING_KEY")) {
+        setError({
+          code: "LOCAL_GUIDE",
+          message: "AI suggestions are temporarily unavailable. Your resume quality score and editing tips are ready in your browser.",
+        });
+        return;
+      }
+
       if (!response.ok) {
         const message =
           body.error ||
@@ -513,7 +521,13 @@ export function AiImprovePanel({
       )}
 
       {/* Error state */}
-      {error && !loading && (
+      {error?.code === "LOCAL_GUIDE" && !loading && (
+        <div role="status" className="mt-4 rounded-lg border border-stone-300 p-4 text-sm dark:border-stone-700">
+          <p>{error.message}</p>
+          <a href="#quality-heading" className="mt-2 inline-block font-semibold underline underline-offset-4">View my resume guidance</a>
+        </div>
+      )}
+      {error && error.code !== "LOCAL_GUIDE" && !loading && (
         <div
           role="alert"
           className="mt-4 flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-900/70 dark:bg-red-950/40 sm:flex-row sm:items-center sm:justify-between"
