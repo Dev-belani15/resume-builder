@@ -1,5 +1,7 @@
 # TalentForge — Privacy-First AI Resume Builder
 
+[![Build and checks](https://github.com/Dev-belani15/resume-builder/actions/workflows/ci.yml/badge.svg)](https://github.com/Dev-belani15/resume-builder/actions/workflows/ci.yml)
+
 ![Next.js](https://img.shields.io/badge/Next.js-000000?logo=nextdotjs&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-06B6D4?logo=tailwindcss&logoColor=white) ![Groq](https://img.shields.io/badge/Groq-F55036?logo=groq&logoColor=white) ![Privacy First](https://img.shields.io/badge/Privacy%20First-2ea44f)
 
 Build a resume from zero or improve an existing PDF/DOCX with privacy-first AI feedback and free PDF & DOCX exports.
@@ -107,3 +109,6 @@ Built by [Dev Belani](https://github.com/Dev-belani15).
 
 This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
 
+## Project guidelines
+
+[Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md)
