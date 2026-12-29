@@ -1,8 +1,10 @@
-# Resume Builder — Free, Privacy-First AI Resume Builder
+# TalentForge — Privacy-First AI Resume Builder
 
 ![Next.js](https://img.shields.io/badge/Next.js-000000?logo=nextdotjs&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-06B6D4?logo=tailwindcss&logoColor=white) ![Groq](https://img.shields.io/badge/Groq-F55036?logo=groq&logoColor=white) ![Privacy First](https://img.shields.io/badge/Privacy%20First-2ea44f)
 
-Build a resume from zero or improve an existing PDF/DOCX with honest, privacy-first AI feedback and free watermark-free PDF & DOCX exports.
+Build a resume from zero or improve an existing PDF/DOCX with privacy-first AI feedback and free PDF & DOCX exports.
+
+[**Open TalentForge**](https://talentforge.embarko.app/)
 
 ## Features
 
@@ -57,7 +59,7 @@ npm run start      # Serve production build locally
 
 ## Environment Variables
 
-Configure these in `.env.local` locally and in **Vercel → Project Settings → Environment Variables** in production. **Never commit `.env*` files or hardcode keys.**
+Configure these in `.env.local` locally and in your hosting platform's **server-side environment variables** in production. **Never commit `.env*` files or hardcode keys.**
 
 | Variable | Purpose |
 | --- | --- |
@@ -75,11 +77,11 @@ Configure these in `.env.local` locally and in **Vercel → Project Settings →
 
 > Note: This app is honest about its AI boundary — your original **file and identity** stay on your device, while **anonymized resume text** is sent to the configured AI provider when you click **Improve with AI**. See [`/privacy`](src/app/privacy/page.tsx) for full details.
 
-## Vercel Deployment Checklist
+## Deployment Checklist (Embarko or compatible Node.js hosting)
 
 1. Push this repository to GitHub (confirm `.env.local` is ignored by `.gitignore`).
-2. Import the repository in [Vercel](https://vercel.com/new).
-3. Under **Settings → Environment Variables**, add:
+2. Deploy the Next.js app as a server application. TalentForge's current live deployment is on [Embarko](https://talentforge.embarko.app/). A static-only host cannot run the AI review endpoint.
+3. Configure the following server-side environment variables using the hosting dashboard:
    - `GROQ_API_KEY`
    - `GEMINI_API_KEY`
 4. Deploy the project.
